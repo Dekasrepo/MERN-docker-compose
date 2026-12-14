@@ -1,83 +1,112 @@
 import express from "express";
-
-// This will help us connect to the database
+import { ObjectId } from "mongodb";
 import db from "../db/connection.js";
 
-// This help convert the id from string to ObjectId for the _id.
-import { ObjectId } from "mongodb";
-
-// router is an instance of the express router.
-// We use it to define our routes.
-// The router will be added as a middleware and will take control of requests starting with path /record.
 const router = express.Router();
+const collection = () => db.collection("records");
 
-// This section will help you get a list of all the records.
-router.get("/", async (req, res) => {
-  let collection = await db.collection("records");
-  let results = await collection.find({}).toArray();
-  res.send(results).status(200);
-});
+function validateId(id) {
+  return ObjectId.isValid(id);
+}
 
-// This section will help you get a single record by id
-router.get("/:id", async (req, res) => {
-  let collection = await db.collection("records");
-  let query = { _id: new ObjectId(req.params.id) };
-  let result = await collection.findOne(query);
+function validateRecord(body, partial = false) {
+  const fields = ["name", "position", "level"];
+  const value = {};
 
-  if (!result) res.send("Not found").status(404);
-  else res.send(result).status(200);
-});
+  for (const field of fields) {
+    if (body[field] !== undefined) {
+      if (typeof body[field] !== "string" || !body[field].trim()) {
+        return { error: `${field} must be a non-empty string.` };
+      }
+      value[field] = body[field].trim();
+    } else if (!partial) {
+      return { error: `${field} is required.` };
+    }
+  }
 
-// This section will help you create a new record.
-router.post("/", async (req, res) => {
+  if (partial && Object.keys(value).length === 0) {
+    return { error: "Provide at least one field to update." };
+  }
+
+  return { value };
+}
+
+router.get("/", async (_req, res, next) => {
   try {
-    let newDocument = {
-      name: req.body.name,
-      position: req.body.position,
-      level: req.body.level,
-    };
-    let collection = await db.collection("records");
-    let result = await collection.insertOne(newDocument);
-    res.send(result).status(204);
-  } catch (err) {
-    console.error(err);
-    res.status(500).send("Error adding record");
+    const records = await collection().find({}).toArray();
+    res.status(200).json(records);
+  } catch (error) {
+    next(error);
   }
 });
 
-// This section will help you update a record by id.
-router.patch("/:id", async (req, res) => {
-  try {
-    const query = { _id: new ObjectId(req.params.id) };
-    const updates = {
-      $set: {
-        name: req.body.name,
-        position: req.body.position,
-        level: req.body.level,
-      },
-    };
+router.get("/:id", async (req, res, next) => {
+  if (!validateId(req.params.id)) {
+    return res.status(400).json({ error: "Invalid record ID." });
+  }
 
-    let collection = await db.collection("records");
-    let result = await collection.updateOne(query, updates);
-    res.send(result).status(200);
-  } catch (err) {
-    console.error(err);
-    res.status(500).send("Error updating record");
+  try {
+    const record = await collection().findOne({ _id: new ObjectId(req.params.id) });
+    if (!record) {
+      return res.status(404).json({ error: "Record not found." });
+    }
+    return res.status(200).json(record);
+  } catch (error) {
+    return next(error);
   }
 });
 
-// This section will help you delete a record
-router.delete("/:id", async (req, res) => {
+router.post("/", async (req, res, next) => {
+  const validation = validateRecord(req.body);
+  if (validation.error) {
+    return res.status(400).json({ error: validation.error });
+  }
+
   try {
-    const query = { _id: new ObjectId(req.params.id) };
+    const result = await collection().insertOne(validation.value);
+    const record = await collection().findOne({ _id: result.insertedId });
+    return res.status(201).json(record);
+  } catch (error) {
+    return next(error);
+  }
+});
 
-    const collection = db.collection("records");
-    let result = await collection.deleteOne(query);
+router.patch("/:id", async (req, res, next) => {
+  if (!validateId(req.params.id)) {
+    return res.status(400).json({ error: "Invalid record ID." });
+  }
 
-    res.send(result).status(200);
-  } catch (err) {
-    console.error(err);
-    res.status(500).send("Error deleting record");
+  const validation = validateRecord(req.body, true);
+  if (validation.error) {
+    return res.status(400).json({ error: validation.error });
+  }
+
+  try {
+    const id = new ObjectId(req.params.id);
+    const result = await collection().updateOne({ _id: id }, { $set: validation.value });
+    if (result.matchedCount === 0) {
+      return res.status(404).json({ error: "Record not found." });
+    }
+    const record = await collection().findOne({ _id: id });
+    return res.status(200).json(record);
+  } catch (error) {
+    return next(error);
+  }
+});
+
+router.delete("/:id", async (req, res, next) => {
+  if (!validateId(req.params.id)) {
+    return res.status(400).json({ error: "Invalid record ID." });
+  }
+
+  try {
+    const result = await collection().deleteOne({ _id: new ObjectId(req.params.id) });
+    if (result.deletedCount === 0) {
+      return res.status(404).json({ error: "Record not found." });
+    }
+    return res.status(204).send();
+  } catch (error) {
+    return next(error);
   }
 });
 
