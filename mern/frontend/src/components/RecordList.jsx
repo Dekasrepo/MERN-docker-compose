@@ -57,14 +57,12 @@ export default function RecordList() {
 
   // This method will delete a record
   async function deleteRecord(id) {
-    await fetch(`${API_BASE_URL}/record/${id}`, {
-      method: "DELETE",
-    });
     const response = await fetch(`${API_BASE_URL}/record/${id}`, {
       method: "DELETE",
     });
     if (!response.ok) {
-      throw new Error(`Delete failed with status ${response.status}`);
+      console.error(`Delete failed with status ${response.status}`);
+      return;
     }
     setRecords((current) => current.filter((record) => record._id !== id));
   }
