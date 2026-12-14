@@ -1,38 +1,50 @@
 services:
+  mongodb:
+    image: mongo:7.0
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
   backend:
-    build: ./mern/backend
-    ports:
-      - "5050:5050" 
-    networks:
-      - demo
+    build:
+      context: ./mern/backend
+    restart: unless-stopped
     environment:
-      MONGO_URI: mongodb://mongo:27017/mydatabase  
+      PORT: "5050"
+      MONGO_URI: mongodb://mongodb:27017
+      MONGO_DB_NAME: employees
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+    ports:
+      - "5050:5050"
     depends_on:
-      - mongodb
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:5050/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   frontend:
-    build: ./mern/frontend
+    build:
+      context: ./mern/frontend
+      args:
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:5050}
+    restart: unless-stopped
     ports:
-      - "5173:5173"  
-    networks:
-      - demo
-    environment:
-      REACT_APP_API_URL: http://backend:5050 
-
-  mongodb:
-    image: mongo:latest  
-    ports:
-      - "27017:27017"  
-    networks:
-      - demo
-    volumes:
-      - mongo-data:/data/db  
-
-networks:
-  demo:
-    driver: bridge 
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
 
 volumes:
   mongo-data:
-    driver: local  # Persist MongoDB data locally
-
