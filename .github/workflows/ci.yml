@@ -58,3 +58,5 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate Compose file
         run: docker compose config --quiet
+      - name: Build application images
+        run: docker compose build
