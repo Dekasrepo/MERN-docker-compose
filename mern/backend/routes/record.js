@@ -13,6 +13,10 @@ function validateRecord(body, partial = false) {
   const fields = ["name", "position", "level"];
   const value = {};
 
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { error: "Request body must be a JSON object." };
+  }
+
   for (const field of fields) {
     if (body[field] !== undefined) {
       if (typeof body[field] !== "string" || !body[field].trim()) {
