@@ -1,23 +1,16 @@
-# Use the official image as a parent image
-# Description: Dockerfile for the client side of the MERN stack application
+FROM node:20-alpine AS build
 
-# Use the official image as a parent image
-FROM node:18.9.1
-
-# Set the working directory
 WORKDIR /app
+COPY package*.json ./
+RUN npm ci
 
-# Copy the file from your host to your current location
-COPY package.json .
-
-# Run the command inside your image filesystem
-RUN npm install
-
-# Inform Docker that the container is listening on the specified port at runtime
-EXPOSE 5173
-
-# Copy the rest of your app's source code from your host to your image filesystem
 COPY . .
+ARG VITE_API_BASE_URL=http://localhost:5050
+ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
+RUN npm run build
 
-# Run the specified command within the container
-CMD ["npm", "run", "dev"]
+FROM nginx:1.27-alpine
+COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=build /app/dist /usr/share/nginx/html
+
+EXPOSE 80

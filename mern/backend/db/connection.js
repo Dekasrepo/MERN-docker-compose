@@ -1,24 +1,17 @@
-import { MongoClient, ServerApiVersion } from "mongodb";
+import { MongoClient } from "mongodb";
 
-const URI = "mongodb://mongodb:27017";
-const client = new MongoClient(URI, {
-  serverApi: {
-    version: ServerApiVersion.v1,
-    strict: true,
-    deprecationErrors: true,
-  },
-});
+const mongoUri = process.env.MONGO_URI || "mongodb://mongodb:27017";
+const databaseName = process.env.MONGO_DB_NAME || "employees";
+const client = new MongoClient(mongoUri);
 
 try {
-  // Connect the client to the server
   await client.connect();
-  // Send a ping to confirm a successful connection
   await client.db("admin").command({ ping: 1 });
-  console.log("Pinged your deployment. You successfully connected to MongoDB!");
-} catch (err) {
-  console.error(err);
+  console.log("Connected to MongoDB.");
+} catch (error) {
+  console.error("MongoDB connection failed:", error.message);
+  process.exit(1);
 }
 
-let db = client.db("employees");
-
+const db = client.db(databaseName);
 export default db;

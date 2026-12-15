@@ -1,2 +1,15 @@
 node_modules/
+**/node_modules/
+dist/
+**/dist/
+coverage/
+**/coverage/
 config.env
+.env
+.env.*
+!.env.example
+.DS_Store
+cypress/videos/
+cypress/screenshots/
+**/cypress/videos/
+**/cypress/screenshots/

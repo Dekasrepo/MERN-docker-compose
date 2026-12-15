@@ -1,0 +1,62 @@
+name: MERN application CI
+
+on:
+  pull_request:
+    branches: [compose]
+  push:
+    branches: [compose]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mern-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend install and syntax
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mern/backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: mern/backend/package-lock.json
+      - run: npm ci
+      - name: Check JavaScript syntax
+        run: |
+          node --check server.js
+          node --check db/connection.js
+          node --check routes/record.js
+
+  frontend:
+    name: Frontend install and production build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mern/frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: mern/frontend/package-lock.json
+      - run: npm ci
+      - name: Build production frontend
+        run: npm run build
+
+  compose:
+    name: Validate Compose configuration
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose file
+        run: docker compose config --quiet
+      - name: Build application images
+        run: docker compose build
